@@ -1,4 +1,5 @@
 """python -m ledger --input data/ --out output/"""
+
 from __future__ import annotations
 
 import argparse
@@ -11,7 +12,7 @@ from ledger import pipeline
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="ledger", description=__doc__)
-    parser.add_argument("--input", required=True, type=Path, help="folder with broker_a.csv, broker_b.csv, broker_c.json")
+    parser.add_argument("--input", required=True, type=Path, help="folder with the broker exports")
     parser.add_argument("--out", required=True, type=Path, help="folder for ledger.csv, pnl.csv, anomalies.csv")
     parser.add_argument("--fx-cache", type=Path, default=Path(".fx_cache"), help="FX cache folder")
     parser.add_argument("--no-fx-cache", action="store_true", help="always call the FX API")

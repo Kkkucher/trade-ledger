@@ -1,4 +1,5 @@
 """Broker C: JSON orders with fills. Symbol, side and currency live on the order."""
+
 from __future__ import annotations
 
 import json
@@ -19,8 +20,8 @@ def parse(path: Path) -> tuple[list[Trade], list[Anomaly], list[str]]:
     document = json.loads(text, parse_float=Decimal)
     plain = json.loads(text)
     fill_no = 0
-    for order, plain_order in zip(document.get("orders", []), plain.get("orders", [])):
-        for fill, plain_fill in zip(order.get("fills", []), plain_order.get("fills", [])):
+    for order, plain_order in zip(document.get("orders", []), plain.get("orders", []), strict=False):
+        for fill, plain_fill in zip(order.get("fills", []), plain_order.get("fills", []), strict=False):
             fill_no += 1
             raw = json.dumps(plain_fill, ensure_ascii=False, separators=(",", ":"))
             try:

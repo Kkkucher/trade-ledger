@@ -6,6 +6,7 @@ which is how the ECB publishes them, and USD per unit is derived locally:
     X   -> (USD/EUR) / (X/EUR)
 This avoids the extra rounding Frankfurter applies when it rebases to USD.
 """
+
 from __future__ import annotations
 
 import bisect
@@ -46,7 +47,7 @@ class FxTable:
         return rates[i], days[i]
 
     @classmethod
-    def from_ecb(cls, payload: dict) -> "FxTable":
+    def from_ecb(cls, payload: dict) -> FxTable:
         if payload.get("base") != "EUR":
             raise FxError(f"expected base EUR, got {payload.get('base')!r}")
         table: dict[date, dict[str, Decimal]] = {}

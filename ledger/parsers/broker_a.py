@@ -1,4 +1,5 @@
 """Broker A: US CSV. MM/DD/YYYY, USD, plain tickers, commission column."""
+
 from __future__ import annotations
 
 from pathlib import Path

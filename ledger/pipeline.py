@@ -1,4 +1,5 @@
 """Parse, validate, sort, dedupe, convert to USD, compute P&L, write."""
+
 from __future__ import annotations
 
 from collections import Counter

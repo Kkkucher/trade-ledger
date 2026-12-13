@@ -1,4 +1,5 @@
 """Broker parsers. Each returns (trades, anomalies) for one file."""
+
 from __future__ import annotations
 
 import csv
@@ -41,4 +42,4 @@ def csv_rows(path: Path, delimiter: str, file_fixes: list[str]) -> Iterator[tupl
             yield number, line, RowError("unparseable_number", "too many columns")
             continue
         values += [""] * (len(header) - len(values))
-        yield number, line, dict(zip(header, values))
+        yield number, line, dict(zip(header, values, strict=False))

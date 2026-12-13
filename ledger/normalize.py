@@ -3,10 +3,11 @@
 Every function returns a clean value or raises RowError with a reason code.
 Recoverable noise is fixed and reported through the `fixes` list.
 """
+
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 
 from ledger.models import KNOWN_CURRENCIES, RowError
@@ -106,7 +107,7 @@ def parse_date(value: object, fmt: str, fixes: list[str] | None = None) -> datet
         day = datetime.strptime(text, fmt)
     except ValueError as exc:
         raise RowError("bad_date", repr(value)) from exc
-    return day.replace(tzinfo=timezone.utc)
+    return day.replace(tzinfo=UTC)
 
 
 def parse_iso_timestamp(value: object, fixes: list[str] | None = None) -> datetime:
@@ -118,8 +119,8 @@ def parse_iso_timestamp(value: object, fixes: list[str] | None = None) -> dateti
         raise RowError("bad_date", repr(value)) from exc
     if moment.tzinfo is None:
         _note(fixes, "assumed_utc")
-        moment = moment.replace(tzinfo=timezone.utc)
-    return moment.astimezone(timezone.utc).replace(microsecond=0)
+        moment = moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC).replace(microsecond=0)
 
 
 def require_positive(value: Decimal, reason: str) -> Decimal:

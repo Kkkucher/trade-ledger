@@ -5,9 +5,13 @@ from tests.helpers import trade
 
 
 def test_fifo_matches_oldest_lot_first():
-    (book,), anomalies = compute([
-        trade(1, "BUY", 10, 100), trade(2, "BUY", 10, 120), trade(3, "SELL", 15, 130),
-    ])
+    (book,), anomalies = compute(
+        [
+            trade(1, "BUY", 10, 100),
+            trade(2, "BUY", 10, 120),
+            trade(3, "SELL", 15, 130),
+        ]
+    )
     # 10 x (130-100) + 5 x (130-120)
     assert book.realized_pnl_usd == Decimal(350)
     assert book.open_quantity == 5
@@ -16,8 +20,9 @@ def test_fifo_matches_oldest_lot_first():
 
 
 def test_fees_of_all_trades_reduce_pnl_including_open_lots():
-    (book,), _ = compute([trade(1, "BUY", 10, 100, fee="1"), trade(2, "BUY", 5, 100, fee="2"),
-                          trade(3, "SELL", 10, 110, fee="1.5")])
+    (book,), _ = compute(
+        [trade(1, "BUY", 10, 100, fee="1"), trade(2, "BUY", 5, 100, fee="2"), trade(3, "SELL", 10, 110, fee="1.5")]
+    )
     assert book.fees_usd == Decimal("4.5")
     assert book.realized_pnl_usd == Decimal("95.5")
 
@@ -31,8 +36,9 @@ def test_sell_exceeding_holdings_is_kept_and_flagged():
 
 
 def test_fifo_runs_across_brokers_and_uses_usd_prices():
-    (book,), _ = compute([trade(1, "BUY", 10, 100, broker="A"),
-                          trade(2, "SELL", 10, 100, broker="B", currency="EUR", rate="1.2")])
+    (book,), _ = compute(
+        [trade(1, "BUY", 10, 100, broker="A"), trade(2, "SELL", 10, 100, broker="B", currency="EUR", rate="1.2")]
+    )
     assert book.realized_pnl_usd == Decimal(200)
 
 

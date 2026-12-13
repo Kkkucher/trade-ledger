@@ -1,4 +1,5 @@
 """Core data types shared by parsers, pipeline and writers."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field

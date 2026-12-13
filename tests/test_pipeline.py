@@ -9,11 +9,15 @@ from tests.helpers import trade
 
 
 def test_duplicates_within_one_second_keep_first():
-    kept, dropped = dedupe([
-        trade(6, "BUY", 10, "104.98", seconds=0), trade(7, "BUY", 10, "104.98", seconds=0),
-        trade(8, "BUY", 15, "104.98", seconds=0), trade(9, "BUY", 10, "104.98", seconds=1),
-        trade(10, "BUY", 10, "104.98", seconds=2),
-    ])
+    kept, dropped = dedupe(
+        [
+            trade(6, "BUY", 10, "104.98", seconds=0),
+            trade(7, "BUY", 10, "104.98", seconds=0),
+            trade(8, "BUY", 15, "104.98", seconds=0),
+            trade(9, "BUY", 10, "104.98", seconds=1),
+            trade(10, "BUY", 10, "104.98", seconds=2),
+        ]
+    )
     assert [t.source_row for t in kept] == [6, 8, 10]
     assert [(a.source_row, a.reason) for a in dropped] == [(7, "duplicate"), (9, "duplicate")]
 
@@ -23,10 +27,13 @@ def test_same_trade_at_other_broker_is_not_duplicate():
     assert len(kept) == 2 and dropped == []
 
 
-ECB = {"base": "EUR", "rates": {
-    "2026-04-02": {"USD": 1.1525, "PLN": 4.2855},
-    "2026-04-07": {"USD": 1.1557, "PLN": 4.2753},
-}}
+ECB = {
+    "base": "EUR",
+    "rates": {
+        "2026-04-02": {"USD": 1.1525, "PLN": 4.2855},
+        "2026-04-07": {"USD": 1.1557, "PLN": 4.2753},
+    },
+}
 
 
 def test_fx_cross_rate_and_holiday_fallback():
