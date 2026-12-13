@@ -13,6 +13,6 @@ run:
 	.venv/bin/python -m ledger --input data/ --out output/
 
 reproduce:
-	.venv/bin/python -m ledger --input data/ --out output/ --fx-file rates/ecb_eur_2026-03-25_2026-05-29.json
-	@git status --short output/
-	@test -z "$$(git status --porcelain output/)" || (echo "output/ is stale or has new files" && false)
+	.venv/bin/python -m ledger --input data/ --out output/ --audit-dir audit/ --fx-file rates/ecb_eur_2026-03-25_2026-05-29.json
+	@git status --short output/ audit/
+	@test -z "$$(git status --porcelain output/ audit/)" || (echo "output/ or audit/ is stale or has new files" && false)

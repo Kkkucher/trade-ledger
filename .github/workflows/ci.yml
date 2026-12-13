@@ -39,8 +39,8 @@ jobs:
           python-version: "3.12"
       - run: pip install -e .
       - name: Regenerate output with the saved rates
-        run: python -m ledger --input data/ --out output/ --fx-file rates/ecb_eur_2026-03-25_2026-05-29.json
-      - name: Fail if committed output is stale
+        run: python -m ledger --input data/ --out output/ --audit-dir audit/ --fx-file rates/ecb_eur_2026-03-25_2026-05-29.json
+      - name: Fail if committed output or audit log is stale
         run: |
-          git status --short output/
-          test -z "$(git status --porcelain output/)"
+          git status --short output/ audit/
+          test -z "$(git status --porcelain output/ audit/)"

@@ -72,7 +72,9 @@ def run(
     fx_get=None,
     fx_file: Path | None = None,
     options: Options = DEFAULT_OPTIONS,
+    audit_dir: Path | None = None,
 ) -> RunResult:
+    """Write the three task files to out_dir; with audit_dir also write normalizations.csv there."""
     trades, anomalies, fixes = parse_folder(input_dir, options)
     trades.sort(key=lambda t: t.sort_key)
     ledger, duplicates = dedupe(trades, options.dup_window_inclusive)
@@ -98,5 +100,7 @@ def run(
     writer.write_ledger(out_dir / "ledger.csv", ledger)
     writer.write_pnl(out_dir / "pnl.csv", books)
     writer.write_anomalies(out_dir / "anomalies.csv", anomalies)
-    writer.write_fixes(out_dir / "normalizations.csv", fixes)
+    if audit_dir:
+        audit_dir.mkdir(parents=True, exist_ok=True)
+        writer.write_fixes(audit_dir / "normalizations.csv", fixes)
     return RunResult(ledger, books, anomalies, fixes, http_calls)

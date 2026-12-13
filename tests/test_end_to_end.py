@@ -8,13 +8,13 @@ from ledger import pipeline
 
 ROOT = Path(__file__).resolve().parent.parent
 RATES = next((ROOT / "rates").glob("ecb_*.json"))
-FILES = ["ledger.csv", "pnl.csv", "anomalies.csv", "normalizations.csv"]
+FILES = ["ledger.csv", "pnl.csv", "anomalies.csv"]
 
 
 @pytest.fixture(scope="module")
 def generated(tmp_path_factory):
     out = tmp_path_factory.mktemp("output")
-    result = pipeline.run(ROOT / "data", out, fx_file=RATES)
+    result = pipeline.run(ROOT / "data", out, fx_file=RATES, audit_dir=out / "audit")
     return out, result
 
 
@@ -22,6 +22,18 @@ def generated(tmp_path_factory):
 def test_output_matches_committed(generated, name):
     out, _ = generated
     assert (out / name).read_text() == (ROOT / "output" / name).read_text(), f"regenerate output/{name}"
+
+
+def test_output_holds_only_the_three_task_files(generated):
+    out, _ = generated
+    assert sorted(p.name for p in out.iterdir() if p.is_file()) == sorted(FILES)
+    assert sorted(p.name for p in (ROOT / "output").iterdir()) == sorted(FILES)
+
+
+def test_audit_log_matches_committed(generated):
+    out, _ = generated
+    committed = ROOT / "audit" / "normalizations.csv"
+    assert (out / "audit" / "normalizations.csv").read_text() == committed.read_text(), "regenerate audit/"
 
 
 def test_known_data_problems_are_reported(generated):

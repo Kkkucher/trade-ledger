@@ -15,6 +15,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="ledger", description=__doc__)
     parser.add_argument("--input", required=True, type=Path, help="folder with the broker exports")
     parser.add_argument("--out", required=True, type=Path, help="folder for ledger.csv, pnl.csv, anomalies.csv")
+    parser.add_argument("--audit-dir", type=Path, help="also write normalizations.csv (every fixed and kept row) here")
     parser.add_argument("--fx-cache", type=Path, default=Path(".fx_cache"), help="FX cache folder")
     parser.add_argument("--fx-file", type=Path, help="use rates from this saved ECB response, no network")
     parser.add_argument(
@@ -30,6 +31,7 @@ def main(argv: list[str] | None = None) -> int:
             args.out,
             fx_cache=None if args.no_fx_cache else args.fx_cache,
             fx_file=args.fx_file,
+            audit_dir=args.audit_dir,
             options=Options(dup_window_inclusive=not args.strict_dup_window, fix_letter_o=args.fix_letter_o),
         )
     except (FileNotFoundError, pipeline.fx.FxError, OSError) as err:
@@ -44,6 +46,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"fx: {len(stale)} trades priced with an earlier ECB fixing (weekend or holiday): {', '.join(stale)}")
     if result.fixes:
         counts = ", ".join(f"{k}={v}" for k, v in sorted(result.fix_counts.items()))
-        print(f"normalized (kept, see normalizations.csv): {counts}")
+        where = f"see {args.audit_dir}/normalizations.csv" if args.audit_dir else "--audit-dir writes the full list"
+        print(f"normalized (kept, {where}): {counts}")
     print(f"written to {args.out}/")
     return 0
