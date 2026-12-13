@@ -88,9 +88,19 @@ def load(
     url = f"{API}/{start}..{last}?base=EUR&symbols={','.join(symbols)}"
     cache = cache_dir / f"ecb_{start}_{last}_{'-'.join(symbols)}.json" if cache_dir else None
     if cache and cache.exists():
-        return FxTable.from_ecb(json.loads(cache.read_text())), 0
+        try:
+            return FxTable.from_ecb(json.loads(cache.read_text())), 0
+        except (ValueError, KeyError, TypeError, AttributeError):
+            cache.unlink()  # unreadable cache: fetch again instead of failing every run
     payload = get(url)
+    try:
+        table = FxTable.from_ecb(payload)  # validate before anything is cached
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise FxError(f"unexpected FX API response: {exc!r}") from exc
     if cache:
+        # ECB fixings for past dates never change, so the cache needs no expiry.
         cache.parent.mkdir(parents=True, exist_ok=True)
-        cache.write_text(json.dumps(payload, indent=1, sort_keys=True))
-    return FxTable.from_ecb(payload), 1
+        partial = cache.with_suffix(".tmp")
+        partial.write_text(json.dumps(payload, indent=1, sort_keys=True))
+        partial.replace(cache)  # atomic: a crash never leaves a half written cache
+    return table, 1

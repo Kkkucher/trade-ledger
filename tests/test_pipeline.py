@@ -78,3 +78,17 @@ def test_strict_window_keeps_trades_exactly_one_second_apart():
     trades = [trade(6, "BUY", 10, "104.98", seconds=0), trade(9, "BUY", 10, "104.98", seconds=1)]
     kept, dropped = dedupe(trades, inclusive=False)
     assert [t.source_row for t in kept] == [6, 9] and dropped == []
+
+
+def test_bad_api_response_is_not_cached(tmp_path):
+    with pytest.raises(fx.FxError):
+        fx.load(date(2026, 4, 2), date(2026, 4, 7), {"PLN"}, tmp_path, get=lambda url: {"base": "EUR"})
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_corrupt_cache_is_refetched(tmp_path):
+    _, calls = fx.load(date(2026, 4, 2), date(2026, 4, 7), {"PLN"}, tmp_path, get=lambda url: ECB)
+    (cache,) = tmp_path.iterdir()
+    cache.write_text("{not json")
+    table, calls = fx.load(date(2026, 4, 2), date(2026, 4, 7), {"PLN"}, tmp_path, get=lambda url: ECB)
+    assert calls == 1 and table.lookup("EUR", date(2026, 4, 7))[1] == date(2026, 4, 7)
