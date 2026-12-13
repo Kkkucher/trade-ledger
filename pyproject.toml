@@ -12,8 +12,9 @@ dependencies = []
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 
-[tool.setuptools]
-packages = ["ledger"]
+[tool.setuptools.packages.find]
+include = ["ledger*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]

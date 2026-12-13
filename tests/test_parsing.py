@@ -1,0 +1,96 @@
+from datetime import datetime, timezone
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from ledger import normalize as n
+from ledger.models import RowError
+from ledger.parsers import broker_a, broker_b, broker_c
+
+
+def reason(fn, *args, **kwargs):
+    with pytest.raises(RowError) as err:
+        fn(*args, **kwargs)
+    return err.value.reason
+
+
+@pytest.mark.parametrize("word,side", [("BUY", "BUY"), ("buy", "BUY"), (" B ", "BUY"), ("Sell", "SELL"), ("s", "SELL")])
+def test_side_variants(word, side):
+    assert n.parse_side(word) == side
+
+
+def test_unknown_side():
+    assert reason(n.parse_side, "hold") == "bad_side"
+
+
+@pytest.mark.parametrize(
+    "text,comma,value",
+    [("1 179,46", True, "1179.46"), ("1.179,46", True, "1179.46"), ("82,80", True, "82.80"),
+     ("237.24", True, "237.24"), ("1,179.46", False, "1179.46"), (" 80 ", False, "80"), (100.9, False, "100.9")],
+)
+def test_numbers(text, comma, value):
+    assert n.parse_decimal(text, decimal_comma=comma) == Decimal(value)
+
+
+@pytest.mark.parametrize("text", ["1O", "abc", "", "1,2,3.4.5"])
+def test_unparseable(text):
+    assert reason(n.parse_decimal, text) == "unparseable_number"
+
+
+def test_missing_fee_is_zero():
+    assert n.parse_decimal("", default=Decimal(0)) == 0
+
+
+def test_ticker_suffix_case_and_spaces():
+    fixes = []
+    assert n.parse_ticker(" sap.de ", strip_suffix=True, fixes=fixes) == "SAP"
+    assert set(fixes) == {"trimmed_spaces", "ticker_case"}
+    assert reason(n.parse_ticker, "  ") == "missing_ticker"
+
+
+def test_dates():
+    assert n.parse_date("04/01/2026", "%m/%d/%Y") == datetime(2026, 4, 1, tzinfo=timezone.utc)
+    assert reason(n.parse_date, "13/45/2026", "%m/%d/%Y") == "bad_date"
+    late = n.parse_iso_timestamp("2026-05-05T00:40:00+02:00")
+    assert late == datetime(2026, 5, 4, 22, 40, tzinfo=timezone.utc)
+
+
+def write(tmp_path: Path, name: str, content: str | bytes) -> Path:
+    path = tmp_path / name
+    path.write_bytes(content if isinstance(content, bytes) else content.encode())
+    return path
+
+
+def test_broker_a_rows_bom_and_blank_lines(tmp_path):
+    path = write(tmp_path, "broker_a.csv", b"\xef\xbb\xbfDate,Symbol,Side,Quantity,Price,Commission\n"
+                 b"04/01/2026,AAPL,BUY,80,231.29,1.00\n\n04/02/2026,AAPL,SELL,0,236.37,\n04/03/2026,AAPL,SELL,5,236.37,\n")
+    trades, anomalies, fixes = broker_a.parse(path)
+    assert [t.source_row for t in trades] == [2, 5]
+    assert trades[1].fee == 0
+    assert [(a.source_row, a.reason) for a in anomalies] == [(4, "non_positive_quantity")]
+    assert fixes == ["bom"]
+
+
+def test_broker_b_eu_format(tmp_path):
+    path = write(tmp_path, "broker_b.csv", "Trade Date;Instrument;Direction;Quantity;Price;Currency;Fee\n"
+                 "01.04.2026;ASML.NL;Buy;78;1 179,46;EUR;82,80\n"
+                 "11.05.2026;SAP.DE;Buy;7;277,83;XYZ;2,50\n"
+                 "16.04.2026;ASML.NL;Buy;3;-5;EUR;2,50\n")
+    trades, anomalies, _ = broker_b.parse(path)
+    (t,) = trades
+    assert (t.ticker, t.price, t.fee, t.currency) == ("ASML", Decimal("1179.46"), Decimal("82.80"), "EUR")
+    assert [(a.source_row, a.reason) for a in anomalies] == [(3, "unknown_currency"), (4, "non_positive_price")]
+
+
+def test_broker_c_fill_numbering(tmp_path):
+    path = write(tmp_path, "broker_c.json", """{"orders": [
+      {"symbol": "MSFT", "side": "b", "currency": "USD", "fills": [
+        {"executed_at": "2026-04-02T11:16:04Z", "quantity": "34", "price": 411.57, "fee": 5.6},
+        {"executed_at": "2026-04-02T11:16:10Z", "quantity": "1O", "price": 413.94}]},
+      {"symbol": "AZN", "side": "hold", "currency": "GBP", "fills": [
+        {"executed_at": "2026-04-13T12:49:02+02:00", "quantity": "10", "price": 104.98}]}]}""")
+    trades, anomalies, _ = broker_c.parse(path)
+    assert [(t.trade_id, t.side, t.quantity) for t in trades] == [("C-1", "BUY", Decimal(34))]
+    assert [(a.source_row, a.reason) for a in anomalies] == [(2, "unparseable_number"), (3, "bad_side")]
+    assert '"quantity":"1O"' in anomalies[0].raw
