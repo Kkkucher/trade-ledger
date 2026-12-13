@@ -1,0 +1,32 @@
+"""python -m ledger --input data/ --out output/"""
+from __future__ import annotations
+
+import argparse
+import sys
+from collections import Counter
+from pathlib import Path
+
+from ledger import pipeline
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="ledger", description=__doc__)
+    parser.add_argument("--input", required=True, type=Path, help="folder with broker_a.csv, broker_b.csv, broker_c.json")
+    parser.add_argument("--out", required=True, type=Path, help="folder for ledger.csv, pnl.csv, anomalies.csv")
+    parser.add_argument("--fx-cache", type=Path, default=Path(".fx_cache"), help="FX cache folder")
+    parser.add_argument("--no-fx-cache", action="store_true", help="always call the FX API")
+    args = parser.parse_args(argv)
+
+    try:
+        result = pipeline.run(args.input, args.out, None if args.no_fx_cache else args.fx_cache)
+    except (FileNotFoundError, pipeline.fx.FxError, OSError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+
+    reasons = Counter(a.reason for a in result.anomalies)
+    print(f"ledger: {len(result.ledger)} trades, {len(result.books)} tickers, FX HTTP calls: {result.http_calls}")
+    print(f"anomalies: {len(result.anomalies)} " + ", ".join(f"{k}={v}" for k, v in sorted(reasons.items())))
+    if result.fixes:
+        print("normalized (kept): " + ", ".join(f"{k}={v}" for k, v in sorted(result.fixes.items())))
+    print(f"written to {args.out}/")
+    return 0
