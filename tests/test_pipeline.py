@@ -1,3 +1,4 @@
+import json
 from datetime import date
 from decimal import Decimal
 
@@ -65,3 +66,9 @@ def test_fx_load_makes_one_call_then_uses_cache(tmp_path):
 @pytest.mark.parametrize("value,places,text", [("1.23455", 4, "1.2346"), ("-0.001", 2, "0.00"), ("1", 6, "1.000000")])
 def test_rounding(value, places, text):
     assert writer.fixed(Decimal(value), places) == text
+
+
+def test_fx_load_file_reads_saved_response(tmp_path):
+    path = tmp_path / "rates.json"
+    path.write_text(json.dumps(ECB))
+    assert fx.load_file(path).lookup("EUR", date(2026, 4, 3)) == (Decimal("1.1525"), date(2026, 4, 2))

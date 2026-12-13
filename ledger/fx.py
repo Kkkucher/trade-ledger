@@ -64,6 +64,11 @@ class FxTable:
         return cls(table)
 
 
+def load_file(path: Path) -> FxTable:
+    """Rates saved from an earlier API response (the cache format). No network."""
+    return FxTable.from_ecb(json.loads(path.read_text()))
+
+
 def _http_get(url: str) -> dict:
     request = urllib.request.Request(url, headers={"User-Agent": "trade-ledger/0.1"})
     with urllib.request.urlopen(request, timeout=30) as response:

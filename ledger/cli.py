@@ -15,11 +15,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--input", required=True, type=Path, help="folder with the broker exports")
     parser.add_argument("--out", required=True, type=Path, help="folder for ledger.csv, pnl.csv, anomalies.csv")
     parser.add_argument("--fx-cache", type=Path, default=Path(".fx_cache"), help="FX cache folder")
+    parser.add_argument("--fx-file", type=Path, help="use rates from this saved ECB response, no network")
     parser.add_argument("--no-fx-cache", action="store_true", help="always call the FX API")
     args = parser.parse_args(argv)
 
     try:
-        result = pipeline.run(args.input, args.out, None if args.no_fx_cache else args.fx_cache)
+        result = pipeline.run(
+            args.input,
+            args.out,
+            fx_cache=None if args.no_fx_cache else args.fx_cache,
+            fx_file=args.fx_file,
+        )
     except (FileNotFoundError, pipeline.fx.FxError, OSError) as err:
         print(f"error: {err}", file=sys.stderr)
         return 1

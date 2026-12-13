@@ -64,7 +64,13 @@ def parse_folder(folder: Path) -> tuple[list[Trade], list[Anomaly], Counter]:
     return trades, anomalies, fixes
 
 
-def run(input_dir: Path, out_dir: Path, fx_cache: Path | None, fx_get=None) -> RunResult:
+def run(
+    input_dir: Path,
+    out_dir: Path,
+    fx_cache: Path | None = None,
+    fx_get=None,
+    fx_file: Path | None = None,
+) -> RunResult:
     trades, anomalies, fixes = parse_folder(input_dir)
     trades.sort(key=lambda t: t.sort_key)
     ledger, duplicates = dedupe(trades)
@@ -73,8 +79,12 @@ def run(input_dir: Path, out_dir: Path, fx_cache: Path | None, fx_get=None) -> R
     http_calls = 0
     if ledger:
         days = [t.executed_at.date() for t in ledger]
-        kwargs = {"get": fx_get} if fx_get else {}
-        table, http_calls = fx.load(min(days), max(days), {t.currency for t in ledger}, fx_cache, **kwargs)
+        if fx_file:
+            table = fx.load_file(fx_file)
+        else:
+            kwargs = {"get": fx_get} if fx_get else {}
+            currencies = {t.currency for t in ledger}
+            table, http_calls = fx.load(min(days), max(days), currencies, fx_cache, **kwargs)
         for trade in ledger:
             trade.fx_rate, trade.fx_date = table.lookup(trade.currency, trade.executed_at.date())
 
