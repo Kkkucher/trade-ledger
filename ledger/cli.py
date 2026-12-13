@@ -37,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     if stale:
         print(f"fx: {len(stale)} trades priced with an earlier ECB fixing (weekend or holiday): {', '.join(stale)}")
     if result.fixes:
-        print("normalized (kept): " + ", ".join(f"{k}={v}" for k, v in sorted(result.fixes.items())))
+        counts = ", ".join(f"{k}={v}" for k, v in sorted(result.fix_counts.items()))
+        print(f"normalized (kept, see normalizations.csv): {counts}")
     print(f"written to {args.out}/")
     return 0

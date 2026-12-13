@@ -41,4 +41,6 @@ jobs:
       - name: Regenerate output with the saved rates
         run: python -m ledger --input data/ --out output/ --fx-file rates/ecb_eur_2026-03-25_2026-05-29.json
       - name: Fail if committed output is stale
-        run: git diff --exit-code output/
+        run: |
+          git status --short output/
+          test -z "$(git status --porcelain output/)"

@@ -39,6 +39,19 @@ class Anomaly:
 
 
 @dataclass
+class Fix:
+    """A recoverable format problem that was corrected; the row stays in the ledger.
+
+    source_row 0 means the fix applies to the whole file (for example a BOM).
+    """
+
+    source_file: str
+    source_row: int
+    fix: str
+    raw: str
+
+
+@dataclass
 class Trade:
     broker: str
     source_file: str

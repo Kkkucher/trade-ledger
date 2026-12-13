@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ledger import fx, pnl, writer
 from ledger.brokers import BROKERS
-from ledger.models import Anomaly, Trade
+from ledger.models import Anomaly, Fix, Trade
 
 # "executed_at_utc within 1 s" is read as |dt| <= 1 s. Flip to False for strict < 1 s.
 DUPLICATE_WINDOW = timedelta(seconds=1)
@@ -21,8 +21,12 @@ class RunResult:
     ledger: list[Trade]
     books: list[pnl.TickerPnl]
     anomalies: list[Anomaly]
-    fixes: Counter = field(default_factory=Counter)
+    fixes: list[Fix] = field(default_factory=list)
     http_calls: int = 0
+
+    @property
+    def fix_counts(self) -> Counter:
+        return Counter(f"{f.source_file}:{f.fix}" for f in self.fixes)
 
 
 def is_close(a: Trade, b: Trade) -> bool:
@@ -46,10 +50,10 @@ def dedupe(trades: list[Trade]) -> tuple[list[Trade], list[Anomaly]]:
     return kept, dropped
 
 
-def parse_folder(folder: Path) -> tuple[list[Trade], list[Anomaly], Counter]:
+def parse_folder(folder: Path) -> tuple[list[Trade], list[Anomaly], list[Fix]]:
     trades: list[Trade] = []
     anomalies: list[Anomaly] = []
-    fixes: Counter = Counter()
+    fixes: list[Fix] = []
     for broker in BROKERS:
         name = broker.filename
         path = folder / name
@@ -58,8 +62,8 @@ def parse_folder(folder: Path) -> tuple[list[Trade], list[Anomaly], Counter]:
         file_trades, file_anomalies, file_fixes = broker.parse(path)
         trades += file_trades
         anomalies += file_anomalies
-        fixes.update(f"{name}:{fix}" for fix in file_fixes)
-        fixes.update(f"{name}:{fix}" for t in file_trades for fix in set(t.fixes))
+        fixes += [Fix(name, 0, fix, "") for fix in file_fixes]
+        fixes += [Fix(name, t.source_row, fix, t.raw) for t in file_trades for fix in dict.fromkeys(t.fixes)]
     return trades, anomalies, fixes
 
 
@@ -95,4 +99,5 @@ def run(
     writer.write_ledger(out_dir / "ledger.csv", ledger)
     writer.write_pnl(out_dir / "pnl.csv", books)
     writer.write_anomalies(out_dir / "anomalies.csv", anomalies)
+    writer.write_fixes(out_dir / "normalizations.csv", fixes)
     return RunResult(ledger, books, anomalies, fixes, http_calls)

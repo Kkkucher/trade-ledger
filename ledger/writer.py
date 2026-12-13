@@ -6,7 +6,7 @@ import csv
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
-from ledger.models import Anomaly, Trade
+from ledger.models import Anomaly, Fix, Trade
 from ledger.pnl import TickerPnl
 
 LEDGER_COLUMNS = (
@@ -15,6 +15,7 @@ LEDGER_COLUMNS = (
 ).split(",")
 PNL_COLUMNS = "ticker,buys,sells,quantity_bought,quantity_sold,realized_pnl_usd,fees_usd,open_quantity".split(",")
 ANOMALY_COLUMNS = ["source_file", "source_row", "reason", "raw"]
+FIX_COLUMNS = ["source_file", "source_row", "fix", "raw"]
 
 
 def plain(value: Decimal) -> str:
@@ -86,3 +87,7 @@ def write_pnl(path: Path, books: list[TickerPnl]) -> None:
 
 def write_anomalies(path: Path, anomalies: list[Anomaly]) -> None:
     _write(path, ANOMALY_COLUMNS, ([a.source_file, a.source_row, a.reason, a.raw] for a in anomalies))
+
+
+def write_fixes(path: Path, fixes: list[Fix]) -> None:
+    _write(path, FIX_COLUMNS, ([f.source_file, f.source_row, f.fix, f.raw] for f in fixes))

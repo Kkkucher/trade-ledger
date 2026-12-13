@@ -8,7 +8,7 @@ from ledger import pipeline
 
 ROOT = Path(__file__).resolve().parent.parent
 RATES = next((ROOT / "rates").glob("ecb_*.json"))
-FILES = ["ledger.csv", "pnl.csv", "anomalies.csv"]
+FILES = ["ledger.csv", "pnl.csv", "anomalies.csv", "normalizations.csv"]
 
 
 @pytest.fixture(scope="module")
@@ -32,3 +32,12 @@ def test_known_data_problems_are_reported(generated):
     assert ("broker_c.json", 19, "unparseable_number") in found
     assert ("broker_c.json", 13, "sell_exceeds_holdings") in found
     assert result.http_calls == 0
+
+
+def test_every_fix_is_logged_per_row(generated):
+    _, result = generated
+    fixes = {(f.source_file, f.source_row, f.fix) for f in result.fixes}
+    assert ("broker_a.csv", 0, "bom") in fixes
+    assert ("broker_b.csv", 2, "thousands_separator") in fixes  # 1 179,46
+    assert ("broker_b.csv", 12, "trimmed_spaces") in fixes  # " sap.de "
+    assert ("broker_b.csv", 12, "ticker_case") in fixes
