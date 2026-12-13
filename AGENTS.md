@@ -24,7 +24,8 @@ ledger/
 tests/            pytest, no network; test_end_to_end.py is the golden test for output/
 data/             provided input, do not edit
 rates/            saved ECB response used to build output/
-output/           generated, committed
+output/           generated, committed, exactly ledger.csv, pnl.csv, anomalies.csv
+audit/            generated normalizations.csv, committed
 .github/workflows CI: lint, tests on 3.11 to 3.13, output reproducibility
 ```
 
@@ -33,7 +34,8 @@ output/           generated, committed
 * Python 3.11+, stdlib only at runtime. `pytest` for tests.
 * Money and quantities are `Decimal`. Never `float`. Round only in `writer.py`.
 * Reason codes are a closed set, see `models.REASONS`. Do not invent new ones.
-* Recoverable format noise (BOM, stray spaces, case, thousands separators, extra empty columns) is normalized and the row is kept. Every fix goes to `normalizations.csv`, not to anomalies.
+* Recoverable format noise (BOM, stray spaces, case, thousands separators, extra empty columns) is normalized and the row is kept. Fixes never go to anomalies; `--audit-dir` writes them to `normalizations.csv`.
+* `output/` holds exactly the three task files. Anything extra goes elsewhere (`audit/`).
 * A new CSV broker is a `CsvBroker` entry in `brokers.py` plus a test, not a new parser.
 * Behavior that the task leaves open is a field in `Options` with a CLI flag; defaults follow the task text.
 * Tests never hit the network. FX is injected as a dict of rates.
@@ -44,7 +46,7 @@ output/           generated, committed
 ```
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev]' && .venv/bin/pre-commit install
 make check       # lint and tests, must pass before every commit
-make reproduce   # rebuild output/ from rates/ and fail on any difference
+make reproduce   # rebuild output/ and audit/ from rates/, fail on any difference
 make run         # live rates
 ```
 

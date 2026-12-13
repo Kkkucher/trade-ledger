@@ -5,7 +5,7 @@
 * **Duplicate window.** "Within 1 s" is read as `|dt| <= 1 s`. This matters for broker C fills 6, 7, 9, 10 (`C-1003-1` at 12:49:02 and 12:49:03): inclusive gives 3 duplicates, strict `< 1 s` gives 2 and AZN gets 10 more shares. `--strict-dup-window` applies the strict reading. Note that with the strict reading fill 10 is kept and fill 9 is the duplicate, because the spec orders trade_id as plain strings and `C-10` sorts before `C-9`. Worth confirming with the client.
 * **Which duplicate is first.** First in ledger order (executed_at_utc, then trade_id). Validation runs before deduplication, so an invalid row is never the kept twin. Duplicates are matched within one broker only.
 * **Negative or zero price.** Rejected as `non_positive_price`, as the spec says. For cash equities a price at or below zero cannot happen, so `-5` in broker B row 15 is a data error. Futures, spreads and some commodities can trade below zero; supporting them would need a per instrument rule.
-* **Recoverable format noise is fixed, not dropped.** BOM, stray spaces, lower case tickers, exchange suffixes, space or dot thousands separators, missing trailing columns, extra empty columns. The row stays in the ledger and every fix is written to `output/normalizations.csv` with its row and raw text (the anomaly reasons are a closed list, so fixes do not go to `anomalies.csv`). Row 0 there means the whole file. This fourth file is an addition to the three the task asks for.
+* **Recoverable format noise is fixed, not dropped.** BOM, stray spaces, lower case tickers, exchange suffixes, space or dot thousands separators, missing trailing columns, extra empty columns. The row stays in the ledger and every fix is counted in the run summary (the anomaly reasons are a closed list, so fixes do not go to `anomalies.csv`). With `--audit-dir` the full list goes to `normalizations.csv`, kept outside `output/` so that folder holds exactly the three task files. See UPGRADE.md.
 * **Not fixed by default.** Quantity `"1O"` (letter O) in broker C fill 19 looks like `10`, but guessing a quantity changes P&L, so it is `unparseable_number`. `--fix-letter-o` reads it as 10 and logs the fix. A row with more non empty columns than the header is also `unparseable_number`.
 * **Thousands groups must have 3 digits.** `1 179,46` and `1,179.46` are accepted; `0,72` in a US file is rejected instead of silently becoming 72. In an EU file `1.179` means 1179, while `237.24` (no comma, two decimals) is read as a decimal point and logged.
 * **Missing fee** is 0. A timestamp without offset would be taken as UTC (none in this data).
@@ -35,7 +35,7 @@
 ## Versions
 
 * `v0.1.0`, base implementation: the result within the time box.
-* `v0.2.0`: CI, reproducible output, declarative broker descriptions, normalization log, stricter number parsing, switches for the open questions. Default output for the provided data is identical to v0.1.0 apart from the new `normalizations.csv`.
+* `v0.2.0`: CI, reproducible output, declarative broker descriptions, normalization log, stricter number parsing, switches for the open questions. The three task files are identical to v0.1.0. Details and links: UPGRADE.md.
 
 ## What I would do next
 
