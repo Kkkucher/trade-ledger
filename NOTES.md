@@ -1,0 +1,36 @@
+# Notes
+
+## Assumptions the data forced
+
+* **Duplicate window.** "Within 1 s" is read as `|dt| <= 1 s`. This matters for broker C fills 6, 7, 9, 10 (`C-1003-1` at 12:49:02 and 12:49:03): inclusive gives 3 duplicates, strict `< 1 s` gives 2 (fill 9 would be kept, AZN gets 10 more shares). One switch: `DUPLICATE_WINDOW_INCLUSIVE` in `ledger/pipeline.py`. Worth confirming with the client.
+* **Which duplicate is first.** First in ledger order (executed_at_utc, then trade_id). Validation runs before deduplication, so an invalid row is never the kept twin. Duplicates are matched within one broker only.
+* **Negative or zero price.** Rejected as `non_positive_price`, as the spec says. For cash equities a price at or below zero cannot happen, so `-5` in broker B row 15 is a data error. Futures, spreads and some commodities can trade below zero; supporting them would need a per instrument rule.
+* **Recoverable format noise is fixed, not dropped.** BOM, stray spaces, lower case tickers, exchange suffixes, space or dot thousands separators, missing trailing columns, extra empty columns. The row stays in the ledger and the fix is counted in the run summary (the anomaly reasons are a closed list, so fixes do not go to `anomalies.csv`).
+* **Not fixed on purpose.** Quantity `"1O"` (letter O) in broker C fill 19 looks like `10`, but guessing a quantity changes P&L, so it is `unparseable_number`. A row with more non empty columns than the header is also `unparseable_number`.
+* **Missing fee** is 0. A timestamp without offset would be taken as UTC (none in this data).
+* **Side words.** BUY, B, buy, Buy map to BUY; SELL, S, sell, Sell map to SELL. Anything else (`hold`) is `bad_side`.
+* **Tickers.** Broker B suffix after the last dot is dropped (`AAPL.US` becomes `AAPL`), so AAPL bought at A in USD and sold at B in EUR is one FIFO book.
+* **One reason per row.** If a row has several problems, the first in column order wins (date, ticker, side, numbers, currency, sign).
+* **Rounding** is half up, only when writing. Quantities, prices and fees in trade currency are written unrounded.
+* **Anomalies** are sorted by source_file, source_row. Blank lines are skipped silently but still counted in source_row.
+
+## FX and where rates can disagree
+
+* Rates are requested with base EUR, the way the ECB publishes them, and USD per unit is derived locally (`USD/EUR` divided by `X/EUR`). Asking Frankfurter for base USD gives rebased numbers that differ by up to 0.11 bp on this data (PLN, 2026-04-02), enough to move the 6th decimal of `fx_rate`.
+* The ECB has no fixing on weekends and TARGET holidays. Two trades fall back to an earlier date: B row 5 on Easter Monday 2026-04-06 uses Thursday 2026-04-02 (Good Friday is also closed), B row 9 on Saturday 2026-04-11 uses Friday 2026-04-10. The run prints these trades. A gap longer than 7 days stops the run instead of silently using a stale rate.
+* UTC date decides the rate: broker C fill 34 at `2026-05-05T00:40+02:00` is 2026-05-04 in UTC and uses that day's fixing.
+* Date only trades sit at 00:00 UTC but use the fixing published at 14:15 CET the same day. This is what the spec asks for; it is not the rate the broker actually applied.
+* Sanity check: AAPL sold at B in EUR, converted, lands within a few percent of AAPL prices at A on nearby days, which is ordinary price movement. No sign of a wrong rate or inverted pair.
+* One HTTP call per run for the whole date range, cached in `.fx_cache/`. Tests never touch the network.
+
+## What I would do next
+
+* Confirm the open points above with the client (1 s window, `"1O"`).
+* Write the normalization log to its own file so every silent fix is auditable per row.
+* Configurable column mapping per broker instead of fixed header names.
+* Property tests for FIFO (open quantity never negative, P&L independent of broker split).
+* Unrealized P&L and per broker breakdown.
+
+## Time spent
+
+About 40 minutes, most of it reading the data and checking edge cases.
