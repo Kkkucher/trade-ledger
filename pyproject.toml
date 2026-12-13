@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "trade-ledger"
-version = "0.1.0"
+version = "0.2.0"
 description = "Merge messy broker exports into one USD ledger with FIFO realized P&L and an anomaly report."
 requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "hypothesis>=6", "ruff>=0.6", "pre-commit>=3"]
+dev = ["pytest>=8", "hypothesis>=6", "ruff==0.17.7", "pre-commit>=3"]
 
 [tool.setuptools.packages.find]
 include = ["ledger*"]

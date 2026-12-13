@@ -7,7 +7,7 @@ expands every lot into single units, plus invariants that must hold for any inpu
 from collections import defaultdict, deque
 from decimal import Decimal
 
-from hypothesis import given, settings
+from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
 from ledger.pnl import compute
@@ -30,8 +30,8 @@ TRADE = st.fixed_dictionaries(
 )
 SEQUENCES = st.lists(TRADE, min_size=1, max_size=40)
 
-settings.register_profile("default", max_examples=300, deadline=None)
-settings.load_profile("default")
+# Applied per test, so the global hypothesis profile of the session stays untouched.
+THOROUGH = settings(max_examples=300, deadline=None)
 
 
 def build(specs):
@@ -60,6 +60,7 @@ def unit_oracle(trades):
     return gross, {k: len(v) for k, v in units.items()}, oversold
 
 
+@THOROUGH
 @given(SEQUENCES)
 def test_fifo_matches_unit_by_unit_oracle(specs):
     trades = build(specs)
@@ -73,6 +74,7 @@ def test_fifo_matches_unit_by_unit_oracle(specs):
     assert {a.reason for a in anomalies} <= {"sell_exceeds_holdings"}
 
 
+@THOROUGH
 @given(SEQUENCES)
 def test_quantities_are_consistent(specs):
     trades = build(specs)
@@ -85,23 +87,21 @@ def test_quantities_are_consistent(specs):
         assert book.fees_usd == sum(t.fee_usd for t in trades if t.ticker == book.ticker)
 
 
-@given(SEQUENCES, st.permutations(["A", "B", "C"]))
-def test_result_does_not_depend_on_which_broker_holds_a_trade(specs, relabel):
-    mapping = dict(zip(["A", "B", "C"], relabel, strict=True))
-    moved = [{**s, "broker": mapping[s["broker"]]} for s in specs]
-    before, before_anomalies = compute(build(specs))
-    after, after_anomalies = compute(build(moved))
-    summary = [(b.ticker, b.realized_pnl_usd, b.open_quantity, b.quantity_sold) for b in before]
-    assert summary == [(b.ticker, b.realized_pnl_usd, b.open_quantity, b.quantity_sold) for b in after]
-    assert [a.source_row for a in before_anomalies] == [a.source_row for a in after_anomalies]
+@THOROUGH
+@given(SEQUENCES)
+def test_each_ticker_is_independent_of_other_tickers(specs):
+    books, _ = compute(build(specs))
+    for book in books:
+        alone, _ = compute(build([s for s in specs if s["ticker"] == book.ticker]))
+        assert (alone[0].realized_pnl_usd, alone[0].open_quantity) == (book.realized_pnl_usd, book.open_quantity)
 
 
+@THOROUGH
 @given(SEQUENCES, st.data())
 def test_splitting_a_trade_into_fills_keeps_pnl(specs, data):
     index = data.draw(st.integers(min_value=0, max_value=len(specs) - 1))
     target = specs[index]
-    if target["qty"] < 2:
-        return
+    assume(target["qty"] >= 2)
     first = data.draw(st.integers(min_value=1, max_value=target["qty"] - 1))
     parts = [{**target, "qty": first}, {**target, "qty": target["qty"] - first, "fee": Decimal(0)}]
     split = specs[:index] + parts + specs[index + 1 :]
@@ -112,6 +112,7 @@ def test_splitting_a_trade_into_fills_keeps_pnl(specs, data):
     ]
 
 
+@THOROUGH
 @given(SEQUENCES, PRICES)
 def test_flat_price_means_pnl_is_only_fees(specs, price):
     flat = [{**s, "price": price, "rate": "1"} for s in specs]

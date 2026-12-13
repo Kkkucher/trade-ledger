@@ -26,8 +26,12 @@ def test_output_matches_committed(generated, name):
 
 def test_output_holds_only_the_three_task_files(generated):
     out, _ = generated
-    assert sorted(p.name for p in out.iterdir() if p.is_file()) == sorted(FILES)
-    assert sorted(p.name for p in (ROOT / "output").iterdir()) == sorted(FILES)
+
+    def visible(folder):  # ignore .DS_Store and other hidden files
+        return sorted(p.name for p in folder.iterdir() if p.is_file() and not p.name.startswith("."))
+
+    assert visible(out) == sorted(FILES)
+    assert visible(ROOT / "output") == sorted(FILES)
 
 
 def test_audit_log_matches_committed(generated):

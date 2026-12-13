@@ -1,5 +1,5 @@
-# Input data and generated output are kept byte for byte, so whitespace hooks skip them.
-exclude: ^(data|output)/
+# Input data, generated output and the audit log are kept byte for byte, so whitespace hooks skip them.
+exclude: ^(data|output|audit)/
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
