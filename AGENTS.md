@@ -52,7 +52,7 @@ make run         # live rates
 
 ## Git
 
-* `main` is always green. Work happens on a branch, goes through a PR and merges only with green CI.
+* `main` is always green and protected (PR and green checks, owner bypass). Work happens on a branch, goes through a PR and is merged once CI is green, by fast-forward when possible so `main` gets the commits CI tested.
 * Small commits, one step each. Imperative subject line, body says what the change gives.
 * Releases are annotated tags `vX.Y.Z` on `main` with a GitHub release.
 * Never skip hooks. No AI attribution trailers in commits, no assistant config files in the tree.
