@@ -30,6 +30,7 @@
 * `make check`: ruff lint, ruff format and pytest. The same runs in pre-commit and in GitHub Actions on Python 3.11, 3.12 and 3.13.
 * `make reproduce` and the CI `reproduce` job rebuild `output/` from the saved rates and fail if anything differs or a new file appears.
 * A golden test compares the generated files with the committed `output/` byte for byte.
+* Property tests (hypothesis) run FIFO on hundreds of random trade sequences and compare it with a one share at a time oracle. They also check that open quantity never goes negative, that moving trades between brokers or splitting a trade into fills does not change P&L, and that a flat price leaves only fees. Swapping FIFO for LIFO makes them fail.
 
 ## Versions
 
@@ -39,11 +40,12 @@
 ## What I would do next
 
 * Confirm the open points above with the client (1 s window, `"1O"`) and flip the defaults if needed.
-* Property tests for FIFO (open quantity never negative, P&L independent of broker split).
 * Price sanity warnings, such as a price far from the ticker median, in the run summary.
 * Unrealized P&L and a per broker breakdown.
 
 ## Time spent
 
-* v0.1.0: about 40 minutes, most of it reading the data and checking edge cases.
-* v0.2.0: about 30 minutes more.
+About 1 hour in total.
+
+* Main task (v0.1.0): about 30 minutes, most of it reading the data and checking edge cases.
+* Improvements (v0.2.0 and the property tests): about 30 minutes.
