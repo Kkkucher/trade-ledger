@@ -1,0 +1,23 @@
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+build/
+dist/
+
+# local tooling and task materials
+.claude/
+CLAUDE.md
+task.md
+data.zip
+.fx_cache/
+
+# os and editors
+.DS_Store
+.idea/
+.vscode/
