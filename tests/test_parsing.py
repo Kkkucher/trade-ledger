@@ -32,6 +32,9 @@ def test_unknown_side():
         ("82,80", True, "82.80"),
         ("237.24", True, "237.24"),
         ("1,179.46", False, "1179.46"),
+        ("1.179", True, "1179"),
+        ("-1 179,46", True, "-1179.46"),
+        ("1,234,567.5", False, "1234567.5"),
         (" 80 ", False, "80"),
         (100.9, False, "100.9"),
     ],
@@ -40,9 +43,14 @@ def test_numbers(text, comma, value):
     assert n.parse_decimal(text, decimal_comma=comma) == Decimal(value)
 
 
-@pytest.mark.parametrize("text", ["1O", "abc", "", "1,2,3.4.5"])
+@pytest.mark.parametrize("text", ["1O", "abc", "", "1,2,3.4.5", "0,72", "12,34", "1,2345.6", "1e5", "nan"])
 def test_unparseable(text):
     assert reason(n.parse_decimal, text) == "unparseable_number"
+
+
+@pytest.mark.parametrize("text", ["1 2,5", "12.34,5.6", "1.2,3,4"])
+def test_unparseable_eu(text):
+    assert reason(n.parse_decimal, text, decimal_comma=True) == "unparseable_number"
 
 
 def test_missing_fee_is_zero():

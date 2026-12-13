@@ -8,16 +8,18 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
 from ledger.models import KNOWN_CURRENCIES, RowError
 
 BUY_WORDS = {"BUY", "B", "BOUGHT", "PURCHASE"}
 SELL_WORDS = {"SELL", "S", "SOLD", "SALE"}
 
-# \s also covers no break and thin spaces used as thousands separators
-_SPACES = re.compile(r"\s")
-_PLAIN_NUMBER = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)")
+# Thousands groups must have exactly 3 digits, so "0,72" in a US file is an error, not 72.
+# \s also covers no break and thin spaces.
+_US_NUMBER = re.compile(r"[+-]?(?:\d{1,3}(?:[,\s]\d{3})+|\d+)(?:\.\d+)?")
+_EU_NUMBER = re.compile(r"[+-]?(?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:,\d+)?")
+_DOT_DECIMAL = re.compile(r"[+-]?\d+\.\d+")
 
 
 def _note(fixes: list[str] | None, what: str) -> None:
@@ -81,23 +83,20 @@ def parse_decimal(
         if default is not None:
             return default
         raise RowError("unparseable_number", "empty")
-    compact = _SPACES.sub("", text)
-    grouped = compact != text
-    if decimal_comma and "," in compact:
-        grouped |= "." in compact
-        compact = compact.replace(".", "").replace(",", ".")
-    elif not decimal_comma:
-        grouped |= "," in compact
-        compact = compact.replace(",", "")
-    # EU value without a comma keeps its dot as the decimal point
-    if grouped:
-        _note(fixes, "thousands_separator")
-    if not _PLAIN_NUMBER.fullmatch(compact):
+    if decimal_comma and _EU_NUMBER.fullmatch(text):
+        group_chars, decimal_char = ".", ","
+    elif decimal_comma and _DOT_DECIMAL.fullmatch(text):
+        group_chars, decimal_char = "", "."  # EU file, but written with a decimal point
+        _note(fixes, "dot_decimal_in_eu_file")
+    elif not decimal_comma and _US_NUMBER.fullmatch(text):
+        group_chars, decimal_char = ",", "."
+    else:
         raise RowError("unparseable_number", repr(value))
-    try:
-        return Decimal(compact)
-    except InvalidOperation as exc:  # pragma: no cover, regex guards this
-        raise RowError("unparseable_number", repr(value)) from exc
+    integer, _, fraction = text.partition(decimal_char)
+    digits = re.sub(rf"[{re.escape(group_chars)}\s]", "", integer) if group_chars else integer
+    if digits != integer:
+        _note(fixes, "thousands_separator")
+    return Decimal(f"{digits}.{fraction}" if fraction else digits)
 
 
 def parse_date(value: object, fmt: str, fixes: list[str] | None = None) -> datetime:
