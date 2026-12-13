@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 
 from ledger import normalize as n
+from ledger.brokers import by_code
 from ledger.models import RowError
-from ledger.parsers import broker_a, broker_b, broker_c
 
 
 def reason(fn, *args, **kwargs):
@@ -76,7 +76,7 @@ def test_broker_a_rows_bom_and_blank_lines(tmp_path):
         b"\xef\xbb\xbfDate,Symbol,Side,Quantity,Price,Commission\n"
         b"04/01/2026,AAPL,BUY,80,231.29,1.00\n\n04/02/2026,AAPL,SELL,0,236.37,\n04/03/2026,AAPL,SELL,5,236.37,\n",
     )
-    trades, anomalies, fixes = broker_a.parse(path)
+    trades, anomalies, fixes = by_code("A").parse(path)
     assert [t.source_row for t in trades] == [2, 5]
     assert trades[1].fee == 0
     assert [(a.source_row, a.reason) for a in anomalies] == [(4, "non_positive_quantity")]
@@ -92,7 +92,7 @@ def test_broker_b_eu_format(tmp_path):
         "11.05.2026;SAP.DE;Buy;7;277,83;XYZ;2,50\n"
         "16.04.2026;ASML.NL;Buy;3;-5;EUR;2,50\n",
     )
-    trades, anomalies, _ = broker_b.parse(path)
+    trades, anomalies, _ = by_code("B").parse(path)
     (t,) = trades
     assert (t.ticker, t.price, t.fee, t.currency) == ("ASML", Decimal("1179.46"), Decimal("82.80"), "EUR")
     assert [(a.source_row, a.reason) for a in anomalies] == [(3, "unknown_currency"), (4, "non_positive_price")]
@@ -109,7 +109,25 @@ def test_broker_c_fill_numbering(tmp_path):
       {"symbol": "AZN", "side": "hold", "currency": "GBP", "fills": [
         {"executed_at": "2026-04-13T12:49:02+02:00", "quantity": "10", "price": 104.98}]}]}""",
     )
-    trades, anomalies, _ = broker_c.parse(path)
+    trades, anomalies, _ = by_code("C").parse(path)
     assert [(t.trade_id, t.side, t.quantity) for t in trades] == [("C-1", "BUY", Decimal(34))]
     assert [(a.source_row, a.reason) for a in anomalies] == [(2, "unparseable_number"), (3, "bad_side")]
     assert '"quantity":"1O"' in anomalies[0].raw
+
+
+def test_new_csv_broker_needs_only_a_description(tmp_path):
+    from ledger.brokers import CsvBroker
+
+    spec = CsvBroker(
+        code="D",
+        filename="broker_d.tsv",
+        delimiter="\t",
+        date_format="%Y-%m-%d",
+        columns={"date": "when", "ticker": "code", "side": "action", "quantity": "units", "price": "px"},
+        currency="GBP",
+    )
+    path = write(tmp_path, "broker_d.tsv", "when\tcode\taction\tunits\tpx\n2026-04-01\tvod.l\tbuy\t100\t0.72\n")
+    trades, anomalies, _ = spec.parse(path)
+    assert anomalies == []
+    assert (trades[0].trade_id, trades[0].ticker, trades[0].currency, trades[0].fee) == ("D-2", "VOD.L", "GBP", 0)
+    assert trades[0].price == Decimal("0.72")

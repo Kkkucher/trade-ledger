@@ -1,4 +1,4 @@
-"""Broker parsers. Each returns (trades, anomalies) for one file."""
+"""Shared parsing helpers. Broker formats are described in ledger.brokers."""
 
 from __future__ import annotations
 
@@ -6,7 +6,8 @@ import csv
 from collections.abc import Iterator
 from pathlib import Path
 
-from ledger.models import RowError
+from ledger import normalize as n
+from ledger.models import RowError, Trade
 
 ENCODINGS = ("utf-8-sig", "cp1252")
 
@@ -43,3 +44,11 @@ def csv_rows(path: Path, delimiter: str, file_fixes: list[str]) -> Iterator[tupl
             continue
         values += [""] * (len(header) - len(values))
         yield number, line, dict(zip(header, values, strict=False))
+
+
+def build_trade(broker: str, source_file: str, source_row: int, raw: str, fixes: list[str], **fields) -> Trade:
+    """Create a trade from already parsed fields and apply the sign rules."""
+    trade = Trade(broker=broker, source_file=source_file, source_row=source_row, raw=raw, fixes=fixes, **fields)
+    n.require_positive(trade.quantity, "non_positive_quantity")
+    n.require_positive(trade.price, "non_positive_price")
+    return trade

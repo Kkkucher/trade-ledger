@@ -8,10 +8,8 @@ from datetime import timedelta
 from pathlib import Path
 
 from ledger import fx, pnl, writer
+from ledger.brokers import BROKERS
 from ledger.models import Anomaly, Trade
-from ledger.parsers import broker_a, broker_b, broker_c
-
-PARSERS = {"broker_a.csv": broker_a.parse, "broker_b.csv": broker_b.parse, "broker_c.json": broker_c.parse}
 
 # "executed_at_utc within 1 s" is read as |dt| <= 1 s. Flip to False for strict < 1 s.
 DUPLICATE_WINDOW = timedelta(seconds=1)
@@ -52,11 +50,12 @@ def parse_folder(folder: Path) -> tuple[list[Trade], list[Anomaly], Counter]:
     trades: list[Trade] = []
     anomalies: list[Anomaly] = []
     fixes: Counter = Counter()
-    for name, parse in PARSERS.items():
+    for broker in BROKERS:
+        name = broker.filename
         path = folder / name
         if not path.exists():
             raise FileNotFoundError(path)
-        file_trades, file_anomalies, file_fixes = parse(path)
+        file_trades, file_anomalies, file_fixes = broker.parse(path)
         trades += file_trades
         anomalies += file_anomalies
         fixes.update(f"{name}:{fix}" for fix in file_fixes)
