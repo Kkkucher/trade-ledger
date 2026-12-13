@@ -26,6 +26,9 @@ def main(argv: list[str] | None = None) -> int:
     reasons = Counter(a.reason for a in result.anomalies)
     print(f"ledger: {len(result.ledger)} trades, {len(result.books)} tickers, FX HTTP calls: {result.http_calls}")
     print(f"anomalies: {len(result.anomalies)} " + ", ".join(f"{k}={v}" for k, v in sorted(reasons.items())))
+    stale = [t.trade_id for t in result.ledger if t.currency != "USD" and t.fx_date != t.executed_at.date()]
+    if stale:
+        print(f"fx: {len(stale)} trades priced with an earlier ECB fixing (weekend or holiday): {', '.join(stale)}")
     if result.fixes:
         print("normalized (kept): " + ", ".join(f"{k}={v}" for k, v in sorted(result.fixes.items())))
     print(f"written to {args.out}/")
