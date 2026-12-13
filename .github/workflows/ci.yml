@@ -29,3 +29,16 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e '.[dev]'
       - run: pytest -q
+
+  reproduce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Regenerate output with the saved rates
+        run: python -m ledger --input data/ --out output/ --fx-file rates/ecb_eur_2026-03-25_2026-05-29.json
+      - name: Fail if committed output is stale
+        run: git diff --exit-code output/
