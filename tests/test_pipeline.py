@@ -72,3 +72,9 @@ def test_fx_load_file_reads_saved_response(tmp_path):
     path = tmp_path / "rates.json"
     path.write_text(json.dumps(ECB))
     assert fx.load_file(path).lookup("EUR", date(2026, 4, 3)) == (Decimal("1.1525"), date(2026, 4, 2))
+
+
+def test_strict_window_keeps_trades_exactly_one_second_apart():
+    trades = [trade(6, "BUY", 10, "104.98", seconds=0), trade(9, "BUY", 10, "104.98", seconds=1)]
+    kept, dropped = dedupe(trades, inclusive=False)
+    assert [t.source_row for t in kept] == [6, 9] and dropped == []

@@ -7,14 +7,16 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ledger import normalize as n
-from ledger.models import Anomaly, RowError, Trade
+from ledger.models import DEFAULT_OPTIONS, Anomaly, Options, RowError, Trade
 from ledger.parsers import build_trade, csv_rows
 
 if TYPE_CHECKING:
     from ledger.brokers import CsvBroker
 
 
-def parse(spec: CsvBroker, path: Path) -> tuple[list[Trade], list[Anomaly], list[str]]:
+def parse(
+    spec: CsvBroker, path: Path, options: Options = DEFAULT_OPTIONS
+) -> tuple[list[Trade], list[Anomaly], list[str]]:
     trades: list[Trade] = []
     anomalies: list[Anomaly] = []
     file_fixes: list[str] = []
@@ -39,10 +41,20 @@ def parse(spec: CsvBroker, path: Path) -> tuple[list[Trade], list[Anomaly], list
                     executed_at=n.parse_date(get("date"), spec.date_format, fixes),
                     ticker=n.parse_ticker(get("ticker"), strip_suffix=spec.strip_suffix, fixes=fixes),
                     side=n.parse_side(get("side"), fixes),
-                    quantity=n.parse_decimal(get("quantity"), decimal_comma=comma, fixes=fixes),
-                    price=n.parse_decimal(get("price"), decimal_comma=comma, fixes=fixes),
+                    quantity=n.parse_decimal(
+                        get("quantity"), decimal_comma=comma, fixes=fixes, fix_letter_o=options.fix_letter_o
+                    ),
+                    price=n.parse_decimal(
+                        get("price"), decimal_comma=comma, fixes=fixes, fix_letter_o=options.fix_letter_o
+                    ),
                     currency=n.parse_currency(spec.currency or get("currency"), fixes),
-                    fee=n.parse_decimal(get("fee"), decimal_comma=comma, default=Decimal(0), fixes=fixes),
+                    fee=n.parse_decimal(
+                        get("fee"),
+                        decimal_comma=comma,
+                        default=Decimal(0),
+                        fixes=fixes,
+                        fix_letter_o=options.fix_letter_o,
+                    ),
                 )
             )
         except RowError as err:

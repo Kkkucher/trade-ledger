@@ -41,3 +41,16 @@ def test_every_fix_is_logged_per_row(generated):
     assert ("broker_b.csv", 2, "thousands_separator") in fixes  # 1 179,46
     assert ("broker_b.csv", 12, "trimmed_spaces") in fixes  # " sap.de "
     assert ("broker_b.csv", 12, "ticker_case") in fixes
+
+
+def test_open_question_switches_change_only_their_rows(tmp_path):
+    from ledger.models import Options
+
+    options = Options(dup_window_inclusive=False, fix_letter_o=True)
+    result = pipeline.run(ROOT / "data", tmp_path, fx_file=RATES, options=options)
+    ids = {t.trade_id for t in result.ledger}
+    # AZN fill 1 s after its twin is kept; C-10 sorts before C-9 (plain string order), so C-10 wins
+    assert {"C-10", "C-19"} <= ids  # and quantity "1O" is read as 10
+    assert len(result.ledger) == 161
+    dup_rows = {(a.source_file, a.source_row) for a in result.anomalies if a.reason == "duplicate"}
+    assert ("broker_c.json", 9) in dup_rows and ("broker_c.json", 10) not in dup_rows

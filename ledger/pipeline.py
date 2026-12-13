@@ -9,11 +9,9 @@ from pathlib import Path
 
 from ledger import fx, pnl, writer
 from ledger.brokers import BROKERS
-from ledger.models import Anomaly, Fix, Trade
+from ledger.models import DEFAULT_OPTIONS, Anomaly, Fix, Options, Trade
 
-# "executed_at_utc within 1 s" is read as |dt| <= 1 s. Flip to False for strict < 1 s.
 DUPLICATE_WINDOW = timedelta(seconds=1)
-DUPLICATE_WINDOW_INCLUSIVE = True
 
 
 @dataclass
@@ -29,12 +27,12 @@ class RunResult:
         return Counter(f"{f.source_file}:{f.fix}" for f in self.fixes)
 
 
-def is_close(a: Trade, b: Trade) -> bool:
+def is_close(a: Trade, b: Trade, inclusive: bool = True) -> bool:
     gap = abs(a.executed_at - b.executed_at)
-    return gap <= DUPLICATE_WINDOW if DUPLICATE_WINDOW_INCLUSIVE else gap < DUPLICATE_WINDOW
+    return gap <= DUPLICATE_WINDOW if inclusive else gap < DUPLICATE_WINDOW
 
 
-def dedupe(trades: list[Trade]) -> tuple[list[Trade], list[Anomaly]]:
+def dedupe(trades: list[Trade], inclusive: bool = True) -> tuple[list[Trade], list[Anomaly]]:
     """Keep the first trade in ledger order, log every later match as duplicate."""
     kept: list[Trade] = []
     dropped: list[Anomaly] = []
@@ -42,7 +40,7 @@ def dedupe(trades: list[Trade]) -> tuple[list[Trade], list[Anomaly]]:
     for trade in trades:
         key = (trade.broker, trade.ticker, trade.side, trade.quantity, trade.price)
         twins = seen.setdefault(key, [])
-        if any(is_close(trade, other) for other in twins):
+        if any(is_close(trade, other, inclusive) for other in twins):
             dropped.append(trade.anomaly("duplicate"))
             continue
         twins.append(trade)
@@ -50,7 +48,7 @@ def dedupe(trades: list[Trade]) -> tuple[list[Trade], list[Anomaly]]:
     return kept, dropped
 
 
-def parse_folder(folder: Path) -> tuple[list[Trade], list[Anomaly], list[Fix]]:
+def parse_folder(folder: Path, options: Options = DEFAULT_OPTIONS) -> tuple[list[Trade], list[Anomaly], list[Fix]]:
     trades: list[Trade] = []
     anomalies: list[Anomaly] = []
     fixes: list[Fix] = []
@@ -59,7 +57,7 @@ def parse_folder(folder: Path) -> tuple[list[Trade], list[Anomaly], list[Fix]]:
         path = folder / name
         if not path.exists():
             raise FileNotFoundError(path)
-        file_trades, file_anomalies, file_fixes = broker.parse(path)
+        file_trades, file_anomalies, file_fixes = broker.parse(path, options)
         trades += file_trades
         anomalies += file_anomalies
         fixes += [Fix(name, 0, fix, "") for fix in file_fixes]
@@ -73,10 +71,11 @@ def run(
     fx_cache: Path | None = None,
     fx_get=None,
     fx_file: Path | None = None,
+    options: Options = DEFAULT_OPTIONS,
 ) -> RunResult:
-    trades, anomalies, fixes = parse_folder(input_dir)
+    trades, anomalies, fixes = parse_folder(input_dir, options)
     trades.sort(key=lambda t: t.sort_key)
-    ledger, duplicates = dedupe(trades)
+    ledger, duplicates = dedupe(trades, options.dup_window_inclusive)
     anomalies += duplicates
 
     http_calls = 0

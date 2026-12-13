@@ -8,14 +8,16 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ledger import normalize as n
-from ledger.models import Anomaly, RowError, Trade
+from ledger.models import DEFAULT_OPTIONS, Anomaly, Options, RowError, Trade
 from ledger.parsers import build_trade, read_text
 
 if TYPE_CHECKING:
     from ledger.brokers import JsonOrdersBroker
 
 
-def parse(spec: JsonOrdersBroker, path: Path) -> tuple[list[Trade], list[Anomaly], list[str]]:
+def parse(
+    spec: JsonOrdersBroker, path: Path, options: Options = DEFAULT_OPTIONS
+) -> tuple[list[Trade], list[Anomaly], list[str]]:
     trades: list[Trade] = []
     anomalies: list[Anomaly] = []
     file_fixes: list[str] = []
@@ -40,10 +42,12 @@ def parse(spec: JsonOrdersBroker, path: Path) -> tuple[list[Trade], list[Anomaly
                         executed_at=n.parse_iso_timestamp(fill.get("executed_at"), fixes),
                         ticker=n.parse_ticker(order.get("symbol"), fixes=fixes),
                         side=n.parse_side(order.get("side"), fixes),
-                        quantity=n.parse_decimal(fill.get("quantity"), fixes=fixes),
-                        price=n.parse_decimal(fill.get("price"), fixes=fixes),
+                        quantity=n.parse_decimal(fill.get("quantity"), fixes=fixes, fix_letter_o=options.fix_letter_o),
+                        price=n.parse_decimal(fill.get("price"), fixes=fixes, fix_letter_o=options.fix_letter_o),
                         currency=n.parse_currency(order.get("currency"), fixes),
-                        fee=n.parse_decimal(fill.get("fee"), default=Decimal(0), fixes=fixes),
+                        fee=n.parse_decimal(
+                            fill.get("fee"), default=Decimal(0), fixes=fixes, fix_letter_o=options.fix_letter_o
+                        ),
                     )
                 )
             except RowError as err:

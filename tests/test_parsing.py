@@ -139,3 +139,12 @@ def test_new_csv_broker_needs_only_a_description(tmp_path):
     assert anomalies == []
     assert (trades[0].trade_id, trades[0].ticker, trades[0].currency, trades[0].fee) == ("D-2", "VOD.L", "GBP", 0)
     assert trades[0].price == Decimal("0.72")
+
+
+def test_letter_o_is_rejected_by_default_and_fixed_on_request():
+    assert reason(n.parse_decimal, "1O") == "unparseable_number"
+    fixes = []
+    assert n.parse_decimal("1O", fix_letter_o=True, fixes=fixes) == Decimal(10)
+    assert fixes == ["letter_o_as_zero"]
+    assert reason(n.parse_decimal, "OO", fix_letter_o=True) == "unparseable_number"
+    assert reason(n.parse_decimal, "abc", fix_letter_o=True) == "unparseable_number"

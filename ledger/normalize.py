@@ -20,6 +20,7 @@ SELL_WORDS = {"SELL", "S", "SOLD", "SALE"}
 _US_NUMBER = re.compile(r"[+-]?(?:\d{1,3}(?:[,\s]\d{3})+|\d+)(?:\.\d+)?")
 _EU_NUMBER = re.compile(r"[+-]?(?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:,\d+)?")
 _DOT_DECIMAL = re.compile(r"[+-]?\d+\.\d+")
+_LETTER_O_NUMBER = re.compile(r"[+-]?[\doO][\doO.,\s]*")
 
 
 def _note(fixes: list[str] | None, what: str) -> None:
@@ -68,6 +69,7 @@ def parse_decimal(
     decimal_comma: bool = False,
     default: Decimal | None = None,
     fixes: list[str] | None = None,
+    fix_letter_o: bool = False,
 ) -> Decimal:
     """Parse a number written US style (1,234.5) or EU style (1 234,5 / 1.234,5)."""
     if isinstance(value, Decimal):
@@ -83,6 +85,9 @@ def parse_decimal(
         if default is not None:
             return default
         raise RowError("unparseable_number", "empty")
+    if fix_letter_o and _LETTER_O_NUMBER.fullmatch(text) and any(c.isdigit() for c in text):
+        text = text.replace("O", "0").replace("o", "0")
+        _note(fixes, "letter_o_as_zero")
     if decimal_comma and _EU_NUMBER.fullmatch(text):
         group_chars, decimal_char = ".", ","
     elif decimal_comma and _DOT_DECIMAL.fullmatch(text):

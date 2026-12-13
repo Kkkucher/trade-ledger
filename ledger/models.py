@@ -30,6 +30,19 @@ class RowError(Exception):
         self.reason = reason
 
 
+@dataclass(frozen=True)
+class Options:
+    """Switches for the open questions. Defaults follow the task text."""
+
+    # "within 1 s": True keeps |dt| <= 1 s as duplicate, False only |dt| < 1 s
+    dup_window_inclusive: bool = True
+    # read a letter O inside a number as zero ("1O" -> 10) instead of rejecting the row
+    fix_letter_o: bool = False
+
+
+DEFAULT_OPTIONS = Options()
+
+
 @dataclass
 class Anomaly:
     source_file: str

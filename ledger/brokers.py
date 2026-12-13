@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ledger.models import Anomaly, Trade
+from ledger.models import DEFAULT_OPTIONS, Anomaly, Options, Trade
 from ledger.parsers import csv_broker, json_orders
 
 
@@ -21,8 +21,8 @@ class CsvBroker:
     strip_suffix: bool = False  # AAPL.US -> AAPL
     currency: str | None = None  # fixed currency when the file has no currency column
 
-    def parse(self, path: Path) -> tuple[list[Trade], list[Anomaly], list[str]]:
-        return csv_broker.parse(self, path)
+    def parse(self, path: Path, options: Options = DEFAULT_OPTIONS) -> tuple[list[Trade], list[Anomaly], list[str]]:
+        return csv_broker.parse(self, path, options)
 
 
 @dataclass(frozen=True)
@@ -32,8 +32,8 @@ class JsonOrdersBroker:
     code: str
     filename: str
 
-    def parse(self, path: Path) -> tuple[list[Trade], list[Anomaly], list[str]]:
-        return json_orders.parse(self, path)
+    def parse(self, path: Path, options: Options = DEFAULT_OPTIONS) -> tuple[list[Trade], list[Anomaly], list[str]]:
+        return json_orders.parse(self, path, options)
 
 
 BROKERS = (
