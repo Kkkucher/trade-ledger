@@ -3,20 +3,24 @@
 Every function returns a clean value or raises RowError with a reason code.
 Recoverable noise is fixed and reported through the `fixes` list.
 """
+
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation
+from datetime import UTC, datetime
+from decimal import Decimal
 
 from ledger.models import KNOWN_CURRENCIES, RowError
 
 BUY_WORDS = {"BUY", "B", "BOUGHT", "PURCHASE"}
 SELL_WORDS = {"SELL", "S", "SOLD", "SALE"}
 
-# \s also covers no break and thin spaces used as thousands separators
-_SPACES = re.compile(r"\s")
-_PLAIN_NUMBER = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)")
+# Thousands groups must have exactly 3 digits, so "0,72" in a US file is an error, not 72.
+# \s also covers no break and thin spaces.
+_US_NUMBER = re.compile(r"[+-]?(?:\d{1,3}(?:[,\s]\d{3})+|\d+)(?:\.\d+)?")
+_EU_NUMBER = re.compile(r"[+-]?(?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:,\d+)?")
+_DOT_DECIMAL = re.compile(r"[+-]?\d+\.\d+")
+_LETTER_O_NUMBER = re.compile(r"[+-]?[\doO][\doO.,\s]*")
 
 
 def _note(fixes: list[str] | None, what: str) -> None:
@@ -65,6 +69,7 @@ def parse_decimal(
     decimal_comma: bool = False,
     default: Decimal | None = None,
     fixes: list[str] | None = None,
+    fix_letter_o: bool = False,
 ) -> Decimal:
     """Parse a number written US style (1,234.5) or EU style (1 234,5 / 1.234,5)."""
     if isinstance(value, Decimal):
@@ -80,23 +85,23 @@ def parse_decimal(
         if default is not None:
             return default
         raise RowError("unparseable_number", "empty")
-    compact = _SPACES.sub("", text)
-    grouped = compact != text
-    if decimal_comma and "," in compact:
-        grouped |= "." in compact
-        compact = compact.replace(".", "").replace(",", ".")
-    elif not decimal_comma:
-        grouped |= "," in compact
-        compact = compact.replace(",", "")
-    # EU value without a comma keeps its dot as the decimal point
-    if grouped:
-        _note(fixes, "thousands_separator")
-    if not _PLAIN_NUMBER.fullmatch(compact):
+    if fix_letter_o and _LETTER_O_NUMBER.fullmatch(text) and any(c.isdigit() for c in text):
+        text = text.replace("O", "0").replace("o", "0")
+        _note(fixes, "letter_o_as_zero")
+    if decimal_comma and _EU_NUMBER.fullmatch(text):
+        group_chars, decimal_char = ".", ","
+    elif decimal_comma and _DOT_DECIMAL.fullmatch(text):
+        group_chars, decimal_char = "", "."  # EU file, but written with a decimal point
+        _note(fixes, "dot_decimal_in_eu_file")
+    elif not decimal_comma and _US_NUMBER.fullmatch(text):
+        group_chars, decimal_char = ",", "."
+    else:
         raise RowError("unparseable_number", repr(value))
-    try:
-        return Decimal(compact)
-    except InvalidOperation as exc:  # pragma: no cover, regex guards this
-        raise RowError("unparseable_number", repr(value)) from exc
+    integer, _, fraction = text.partition(decimal_char)
+    digits = re.sub(rf"[{re.escape(group_chars)}\s]", "", integer) if group_chars else integer
+    if digits != integer:
+        _note(fixes, "thousands_separator")
+    return Decimal(f"{digits}.{fraction}" if fraction else digits)
 
 
 def parse_date(value: object, fmt: str, fixes: list[str] | None = None) -> datetime:
@@ -106,7 +111,7 @@ def parse_date(value: object, fmt: str, fixes: list[str] | None = None) -> datet
         day = datetime.strptime(text, fmt)
     except ValueError as exc:
         raise RowError("bad_date", repr(value)) from exc
-    return day.replace(tzinfo=timezone.utc)
+    return day.replace(tzinfo=UTC)
 
 
 def parse_iso_timestamp(value: object, fixes: list[str] | None = None) -> datetime:
@@ -118,8 +123,8 @@ def parse_iso_timestamp(value: object, fixes: list[str] | None = None) -> dateti
         raise RowError("bad_date", repr(value)) from exc
     if moment.tzinfo is None:
         _note(fixes, "assumed_utc")
-        moment = moment.replace(tzinfo=timezone.utc)
-    return moment.astimezone(timezone.utc).replace(microsecond=0)
+        moment = moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC).replace(microsecond=0)
 
 
 def require_positive(value: Decimal, reason: str) -> Decimal:

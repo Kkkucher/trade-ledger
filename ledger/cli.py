@@ -1,4 +1,5 @@
 """python -m ledger --input data/ --out output/"""
+
 from __future__ import annotations
 
 import argparse
@@ -7,18 +8,30 @@ from collections import Counter
 from pathlib import Path
 
 from ledger import pipeline
+from ledger.models import Options
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="ledger", description=__doc__)
-    parser.add_argument("--input", required=True, type=Path, help="folder with broker_a.csv, broker_b.csv, broker_c.json")
+    parser.add_argument("--input", required=True, type=Path, help="folder with the broker exports")
     parser.add_argument("--out", required=True, type=Path, help="folder for ledger.csv, pnl.csv, anomalies.csv")
     parser.add_argument("--fx-cache", type=Path, default=Path(".fx_cache"), help="FX cache folder")
+    parser.add_argument("--fx-file", type=Path, help="use rates from this saved ECB response, no network")
+    parser.add_argument(
+        "--strict-dup-window", action="store_true", help="duplicates only if less than 1 s apart (default: up to 1 s)"
+    )
+    parser.add_argument("--fix-letter-o", action="store_true", help='read "1O" as 10 instead of rejecting the row')
     parser.add_argument("--no-fx-cache", action="store_true", help="always call the FX API")
     args = parser.parse_args(argv)
 
     try:
-        result = pipeline.run(args.input, args.out, None if args.no_fx_cache else args.fx_cache)
+        result = pipeline.run(
+            args.input,
+            args.out,
+            fx_cache=None if args.no_fx_cache else args.fx_cache,
+            fx_file=args.fx_file,
+            options=Options(dup_window_inclusive=not args.strict_dup_window, fix_letter_o=args.fix_letter_o),
+        )
     except (FileNotFoundError, pipeline.fx.FxError, OSError) as err:
         print(f"error: {err}", file=sys.stderr)
         return 1
@@ -30,6 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     if stale:
         print(f"fx: {len(stale)} trades priced with an earlier ECB fixing (weekend or holiday): {', '.join(stale)}")
     if result.fixes:
-        print("normalized (kept): " + ", ".join(f"{k}={v}" for k, v in sorted(result.fixes.items())))
+        counts = ", ".join(f"{k}={v}" for k, v in sorted(result.fix_counts.items()))
+        print(f"normalized (kept, see normalizations.csv): {counts}")
     print(f"written to {args.out}/")
     return 0

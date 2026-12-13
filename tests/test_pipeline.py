@@ -1,3 +1,4 @@
+import json
 from datetime import date
 from decimal import Decimal
 
@@ -9,11 +10,15 @@ from tests.helpers import trade
 
 
 def test_duplicates_within_one_second_keep_first():
-    kept, dropped = dedupe([
-        trade(6, "BUY", 10, "104.98", seconds=0), trade(7, "BUY", 10, "104.98", seconds=0),
-        trade(8, "BUY", 15, "104.98", seconds=0), trade(9, "BUY", 10, "104.98", seconds=1),
-        trade(10, "BUY", 10, "104.98", seconds=2),
-    ])
+    kept, dropped = dedupe(
+        [
+            trade(6, "BUY", 10, "104.98", seconds=0),
+            trade(7, "BUY", 10, "104.98", seconds=0),
+            trade(8, "BUY", 15, "104.98", seconds=0),
+            trade(9, "BUY", 10, "104.98", seconds=1),
+            trade(10, "BUY", 10, "104.98", seconds=2),
+        ]
+    )
     assert [t.source_row for t in kept] == [6, 8, 10]
     assert [(a.source_row, a.reason) for a in dropped] == [(7, "duplicate"), (9, "duplicate")]
 
@@ -23,10 +28,13 @@ def test_same_trade_at_other_broker_is_not_duplicate():
     assert len(kept) == 2 and dropped == []
 
 
-ECB = {"base": "EUR", "rates": {
-    "2026-04-02": {"USD": 1.1525, "PLN": 4.2855},
-    "2026-04-07": {"USD": 1.1557, "PLN": 4.2753},
-}}
+ECB = {
+    "base": "EUR",
+    "rates": {
+        "2026-04-02": {"USD": 1.1525, "PLN": 4.2855},
+        "2026-04-07": {"USD": 1.1557, "PLN": 4.2753},
+    },
+}
 
 
 def test_fx_cross_rate_and_holiday_fallback():
@@ -58,3 +66,15 @@ def test_fx_load_makes_one_call_then_uses_cache(tmp_path):
 @pytest.mark.parametrize("value,places,text", [("1.23455", 4, "1.2346"), ("-0.001", 2, "0.00"), ("1", 6, "1.000000")])
 def test_rounding(value, places, text):
     assert writer.fixed(Decimal(value), places) == text
+
+
+def test_fx_load_file_reads_saved_response(tmp_path):
+    path = tmp_path / "rates.json"
+    path.write_text(json.dumps(ECB))
+    assert fx.load_file(path).lookup("EUR", date(2026, 4, 3)) == (Decimal("1.1525"), date(2026, 4, 2))
+
+
+def test_strict_window_keeps_trades_exactly_one_second_apart():
+    trades = [trade(6, "BUY", 10, "104.98", seconds=0), trade(9, "BUY", 10, "104.98", seconds=1)]
+    kept, dropped = dedupe(trades, inclusive=False)
+    assert [t.source_row for t in kept] == [6, 9] and dropped == []

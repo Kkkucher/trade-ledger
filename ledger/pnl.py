@@ -1,4 +1,5 @@
 """FIFO realized P&L per ticker, across brokers, in ledger order."""
+
 from __future__ import annotations
 
 from collections import deque

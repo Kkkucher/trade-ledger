@@ -1,0 +1,15 @@
+source_file,source_row,fix,raw
+broker_a.csv,0,bom,
+broker_b.csv,2,thousands_separator,"01.04.2026;ASML.NL;Buy;78;1 179,46;EUR;82,80"
+broker_b.csv,6,thousands_separator,"07.04.2026;ASML.NL;Sell;10;1 174,23;EUR;10,57"
+broker_b.csv,11,thousands_separator,"14.04.2026;ASML.NL;Sell;14;1 187,12;EUR;14,96"
+broker_b.csv,12,trimmed_spaces,"14.04.2026; sap.de ;Sell;23;239,50;EUR;4,96"
+broker_b.csv,12,ticker_case,"14.04.2026; sap.de ;Sell;23;239,50;EUR;4,96"
+broker_b.csv,13,thousands_separator,"15.04.2026;ASML.NL;Sell;16;1 250,50;EUR;17,03"
+broker_b.csv,25,thousands_separator,"28.04.2026;ASML.NL;Sell;4;1 188,29;EUR;4,28"
+broker_b.csv,28,thousands_separator,"04.05.2026;ASML.NL;Sell;6;1 206,30;EUR;6,51"
+broker_b.csv,32,thousands_separator,"06.05.2026;ASML.NL;Sell;13;1 206,56;EUR;14,12"
+broker_b.csv,38,thousands_separator,"11.05.2026;ASML.NL;Sell;12;1 225,03;EUR;13,23"
+broker_b.csv,48,thousands_separator,"20.05.2026;ASML.NL;Buy;35;1 223,46;EUR;38,54"
+broker_b.csv,50,ticker_case,"20.05.2026;sap.de;Sell;69;286,32;EUR;17,78"
+broker_b.csv,55,thousands_separator,"29.05.2026;ASML.NL;Sell;22;1 211,03;EUR;23,98"
