@@ -159,3 +159,51 @@ def test_leading_zero_is_a_decimal_point_in_eu_files():
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), Decimal("NaN"), Decimal("-Infinity")])
 def test_non_finite_json_numbers_are_unparseable(value):
     assert reason(n.parse_decimal, value) == "unparseable_number"
+
+
+def test_missing_or_renamed_column_stops_the_file(tmp_path):
+    from ledger.parsers import InputFormatError
+
+    path = write(tmp_path, "broker_a.csv", "Date,Symbol,Side,Quantity,Price,Fee\n04/01/2026,AAPL,BUY,1,2,0\n")
+    with pytest.raises(InputFormatError, match="commission"):
+        by_code("A").parse(path)
+
+
+@pytest.mark.parametrize("content", ["", "\n\n"])
+def test_empty_csv_is_a_clear_error(tmp_path, content):
+    from ledger.parsers import InputFormatError
+
+    with pytest.raises(InputFormatError, match="empty"):
+        by_code("A").parse(write(tmp_path, "broker_a.csv", content))
+
+
+@pytest.mark.parametrize("content", ["[]", '{"orders": {}}', '{"orders": [1]}', '{"orders": [{"fills": 3}]}'])
+def test_wrong_json_shape_is_a_clear_error(tmp_path, content):
+    from ledger.parsers import InputFormatError
+
+    with pytest.raises(InputFormatError, match="orders"):
+        by_code("C").parse(write(tmp_path, "broker_c.json", content))
+
+
+def test_control_characters_do_not_shift_rows_and_column_fixes_are_logged(tmp_path):
+    path = write(
+        tmp_path,
+        "broker_a.csv",
+        "Date,Symbol,Side,Quantity,Price,Commission\r\n"
+        "04/01/2026,AA\x0cPL,BUY,1,2,0\r\n"
+        "04/01/2026,MSFT,BUY,1,2\r\n"
+        "04/01/2026,NVDA,BUY,1,2,0,,\r\n",
+    )
+    trades, anomalies, _ = by_code("A").parse(path)
+    assert anomalies == []
+    assert [t.source_row for t in trades] == [2, 3, 4]
+    assert trades[1].fixes == ["padded_missing_column"]
+    assert trades[2].fixes == ["dropped_empty_column"]
+
+
+def test_cli_reports_bad_input_without_traceback(tmp_path, capsys):
+    from ledger.cli import main
+
+    (tmp_path / "broker_a.csv").write_text("")
+    assert main(["--input", str(tmp_path), "--out", str(tmp_path / "out")]) == 1
+    assert "error:" in capsys.readouterr().err

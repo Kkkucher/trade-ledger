@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
             audit_dir=args.audit_dir,
             options=Options(dup_window_inclusive=not args.strict_dup_window, fix_letter_o=args.fix_letter_o),
         )
-    except (FileNotFoundError, pipeline.fx.FxError, OSError) as err:
+    except (OSError, ValueError, pipeline.fx.FxError) as err:  # ValueError covers bad JSON and InputFormatError
         print(f"error: {err}", file=sys.stderr)
         return 1
 

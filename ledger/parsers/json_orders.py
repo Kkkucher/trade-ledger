@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from ledger import normalize as n
 from ledger.models import DEFAULT_OPTIONS, Anomaly, Options, RowError, Trade
-from ledger.parsers import build_trade, read_text
+from ledger.parsers import InputFormatError, build_trade, read_text
 
 if TYPE_CHECKING:
     from ledger.brokers import JsonOrdersBroker
@@ -25,6 +25,11 @@ def parse(
     # Decimal copy for math, plain copy so `raw` keeps numbers as written
     document = json.loads(text, parse_float=Decimal)
     plain = json.loads(text)
+    orders = document.get("orders") if isinstance(document, dict) else None
+    if not isinstance(orders, list) or not all(
+        isinstance(o, dict) and isinstance(o.get("fills", []), list) for o in orders
+    ):
+        raise InputFormatError(f"{path.name}: expected an object with a list of orders, each with a list of fills")
     fill_no = 0
     for order, plain_order in zip(document.get("orders", []), plain.get("orders", []), strict=True):
         for fill, plain_fill in zip(order.get("fills", []), plain_order.get("fills", []), strict=True):

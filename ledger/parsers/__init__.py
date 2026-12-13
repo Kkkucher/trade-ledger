@@ -24,26 +24,43 @@ def read_text(path: Path, fixes: list[str]) -> str:
     return data.decode("latin-1")  # never fails
 
 
-def csv_rows(path: Path, delimiter: str, file_fixes: list[str]) -> Iterator[tuple[int, str, dict[str, str] | RowError]]:
-    """Yield (physical line number, raw line, fields by lower case header).
+class InputFormatError(ValueError):
+    """The file as a whole cannot be read: empty, wrong columns, wrong JSON shape."""
+
+
+def csv_rows(
+    path: Path, delimiter: str, file_fixes: list[str], required: set[str] | None = None
+) -> Iterator[tuple[int, str, dict[str, str] | RowError, list[str]]]:
+    """Yield (physical line number, raw line, fields by lower case header, row fixes).
 
     Line 1 is the header. Blank lines are skipped but still counted.
-    Missing trailing columns are padded with "", extra empty columns are dropped.
+    Lines are split on \n only (a trailing \r is dropped), so stray control characters
+    inside a field cannot shift source_row.
+    Missing trailing columns are padded with "", extra empty columns are dropped; both are fixes.
     A row with extra non empty columns cannot be mapped and yields RowError.
     """
-    lines = read_text(path, file_fixes).splitlines()
+    lines = [line.removesuffix("\r") for line in read_text(path, file_fixes).split("\n")]
+    if not lines[0].strip():
+        raise InputFormatError(f"{path.name}: empty file or blank header line")
     header = [h.strip().lower() for h in next(csv.reader([lines[0]], delimiter=delimiter))]
+    missing = sorted((required or set()) - set(header))
+    if missing:
+        raise InputFormatError(f"{path.name}: missing columns {', '.join(missing)}")
     for number, line in enumerate(lines[1:], start=2):
         if not line.strip():
             continue
+        row_fixes: list[str] = []
         values = next(csv.reader([line], delimiter=delimiter))
         while len(values) > len(header) and not values[-1].strip():
             values.pop()
+            row_fixes.append("dropped_empty_column")
         if len(values) > len(header):
-            yield number, line, RowError("unparseable_number", "too many columns")
+            yield number, line, RowError("unparseable_number", "too many columns"), row_fixes
             continue
-        values += [""] * (len(header) - len(values))
-        yield number, line, dict(zip(header, values, strict=False))
+        if len(values) < len(header):
+            row_fixes.append("padded_missing_column")
+            values += [""] * (len(header) - len(values))
+        yield number, line, dict(zip(header, values, strict=True)), list(dict.fromkeys(row_fixes))
 
 
 def build_trade(broker: str, source_file: str, source_row: int, raw: str, fixes: list[str], **fields) -> Trade:

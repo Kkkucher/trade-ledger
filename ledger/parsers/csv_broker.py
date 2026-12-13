@@ -22,11 +22,11 @@ def parse(
     file_fixes: list[str] = []
     header = {name: column.strip().lower() for name, column in spec.columns.items()}
     comma = spec.decimal_comma
-    for row_no, raw, fields in csv_rows(path, spec.delimiter, file_fixes):
+    for row_no, raw, fields, row_fixes in csv_rows(path, spec.delimiter, file_fixes, set(header.values())):
         try:
             if isinstance(fields, RowError):
                 raise fields
-            fixes: list[str] = []
+            fixes: list[str] = list(row_fixes)
 
             def get(name: str, row: dict[str, str] = fields) -> str | None:
                 return row.get(header[name]) if name in header else None
