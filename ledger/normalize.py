@@ -17,8 +17,9 @@ SELL_WORDS = {"SELL", "S", "SOLD", "SALE"}
 
 # Thousands groups must have exactly 3 digits, so "0,72" in a US file is an error, not 72.
 # \s also covers no break and thin spaces.
-_US_NUMBER = re.compile(r"[+-]?(?:\d{1,3}(?:[,\s]\d{3})+|\d+)(?:\.\d+)?")
-_EU_NUMBER = re.compile(r"[+-]?(?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:,\d+)?")
+# The first group of a grouped number cannot start with 0, so "0,725" (US) is not 725.
+_US_NUMBER = re.compile(r"[+-]?(?:[1-9]\d{0,2}(?:[,\s]\d{3})+|\d+)(?:\.\d+)?")
+_EU_NUMBER = re.compile(r"[+-]?(?:[1-9]\d{0,2}(?:[.\s]\d{3})+|\d+)(?:,\d+)?")
 _DOT_DECIMAL = re.compile(r"[+-]?\d+\.\d+")
 _LETTER_O_NUMBER = re.compile(r"[+-]?[\doO][\doO.,\s]*")
 
@@ -72,14 +73,13 @@ def parse_decimal(
     fix_letter_o: bool = False,
 ) -> Decimal:
     """Parse a number written US style (1,234.5) or EU style (1 234,5 / 1.234,5)."""
-    if isinstance(value, Decimal):
-        return value
     if isinstance(value, bool):
         raise RowError("unparseable_number", repr(value))
-    if isinstance(value, int):
-        return Decimal(value)
-    if isinstance(value, float):
-        return Decimal(repr(value))
+    if isinstance(value, (Decimal, int, float)):
+        number = value if isinstance(value, Decimal) else Decimal(repr(value) if isinstance(value, float) else value)
+        if not number.is_finite():  # NaN or Infinity from JSON
+            raise RowError("unparseable_number", repr(value))
+        return number
     text = clean_text(value, fixes)
     if text == "":
         if default is not None:

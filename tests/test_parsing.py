@@ -43,12 +43,14 @@ def test_numbers(text, comma, value):
     assert n.parse_decimal(text, decimal_comma=comma) == Decimal(value)
 
 
-@pytest.mark.parametrize("text", ["1O", "abc", "", "1,2,3.4.5", "0,72", "12,34", "1,2345.6", "1e5", "nan"])
+@pytest.mark.parametrize(
+    "text", ["1O", "abc", "", "1,2,3.4.5", "0,72", "0,725", "012,345", "12,34", "1,2345.6", "1e5", "nan"]
+)
 def test_unparseable(text):
     assert reason(n.parse_decimal, text) == "unparseable_number"
 
 
-@pytest.mark.parametrize("text", ["1 2,5", "12.34,5.6", "1.2,3,4"])
+@pytest.mark.parametrize("text", ["1 2,5", "12.34,5.6", "1.2,3,4", "0.725,5", "0 725"])
 def test_unparseable_eu(text):
     assert reason(n.parse_decimal, text, decimal_comma=True) == "unparseable_number"
 
@@ -148,3 +150,12 @@ def test_letter_o_is_rejected_by_default_and_fixed_on_request():
     assert fixes == ["letter_o_as_zero"]
     assert reason(n.parse_decimal, "OO", fix_letter_o=True) == "unparseable_number"
     assert reason(n.parse_decimal, "abc", fix_letter_o=True) == "unparseable_number"
+
+
+def test_leading_zero_is_a_decimal_point_in_eu_files():
+    assert n.parse_decimal("0.725", decimal_comma=True) == Decimal("0.725")
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), Decimal("NaN"), Decimal("-Infinity")])
+def test_non_finite_json_numbers_are_unparseable(value):
+    assert reason(n.parse_decimal, value) == "unparseable_number"
